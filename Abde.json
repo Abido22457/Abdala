@@ -1,0 +1,106 @@
+// 🧠 n8n Workflow Code (للنسخ اليدوي)
+// هذا الكود بصيغة JSON يمكنك استيراده في n8n
+// الخطوات:
+// 1. افتح n8n > Workflows > Import from file or clipboard
+// 2. ألصق هذا الكود كاملاً واضغط Import
+
+{
+  "name": "Auto Video Client Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "client-video-generator"
+      },
+      "id": "webhook-start",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// توليد فكرة الفيديو
+return [{
+  json: {
+    prompt: 'Generate a video idea that helps freelancers attract clients using their editing skills'
+  }
+}];"
+      },
+      "name": "Generate Prompt",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [300, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a video marketer bot."
+          },
+          {
+            "role": "user",
+            "content": "={{$json[\"prompt\"]}}"
+          }
+        ]
+      },
+      "name": "ChatGPT",
+      "type": "n8n-nodes-base.openai",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// نص الفيديو كصورة
+const fs = require('fs');
+fs.writeFileSync('/tmp/text.txt', $json[\"choices\"][0].message.content);
+return [{ json: { text: $json[\"choices\"][0].message.content } }];"
+      },
+      "name": "Prepare Text",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "command": "ffmpeg -f lavfi -i color=c=black:s=720x1280:d=5 -vf \"drawtext=text='{{$json.text}}':fontcolor=white:fontsize=48:x=(w-text_w)/2:y=(h-text_h)/2\" -c:v libx264 -t 5 -pix_fmt yuv420p /tmp/video.mp4"
+      },
+      "name": "Generate Video",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "@your_channel_or_id",
+        "text": "هنا فيديو تلقائي جديد 🔥",
+        "file": "/tmp/video.mp4",
+        "type": "video"
+      },
+      "name": "Send To Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1100, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[{"node": "Generate Prompt", "type": "main", "index": 0}]]
+    },
+    "Generate Prompt": {
+      "main": [[{"node": "ChatGPT", "type": "main", "index": 0}]]
+    },
+    "ChatGPT": {
+      "main": [[{"node": "Prepare Text", "type": "main", "index": 0}]]
+    },
+    "Prepare Text": {
+      "main": [[{"node": "Generate Video", "type": "main", "index": 0}]]
+    },
+    "Generate Video": {
+      "main": [[{"node": "Send To Telegram", "type": "main", "index": 0}]]
+    }
+  }
+}
+
